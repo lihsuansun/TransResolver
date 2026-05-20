@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,6 +10,16 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/trans_resolver"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def _force_psycopg2_driver(cls, v: str) -> str:
+        # Render/Heroku hand out postgres:// (or postgresql://) URLs, but
+        # SQLAlchemy 2.0 needs an explicit driver. Normalize so deploy works.
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg2://" + v[len(prefix) :]
+        return v
 
 
 settings = Settings()
