@@ -9,7 +9,9 @@ class Settings(BaseSettings):
     # during pytest — it only needs to be a well-formed URL at import time.
     DATABASE_URL: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/trans_resolver"
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
 
     @field_validator("DATABASE_URL")
     @classmethod
