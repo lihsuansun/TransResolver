@@ -1,6 +1,6 @@
 import pytest
 from sqlmodel import SQLModel, Session, create_engine
-from app.models import Work, Edition
+from app.models import Work, Edition, CandidateLink
 
 
 @pytest.fixture
