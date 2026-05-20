@@ -1,22 +1,14 @@
-from collections.abc import AsyncGenerator
+from collections.abc import Generator
 
-from sqlalchemy.ext.asyncio import (
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
+from sqlmodel import Session, create_engine
 
 from app.core.config import settings
 
-engine = create_async_engine(settings.DATABASE_URL, echo=True)
-
-AsyncSessionLocal = async_sessionmaker(
-    bind=engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-)
+# Sync engine (psycopg2). create_engine does not open a connection here — it
+# only validates the URL — so importing this module never hits the DB.
+engine = create_engine(settings.DATABASE_URL, echo=True)
 
 
-async def get_session() -> AsyncGenerator[AsyncSession, None]:
-    async with AsyncSessionLocal() as session:
+def get_session() -> Generator[Session, None, None]:
+    with Session(engine) as session:
         yield session

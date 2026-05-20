@@ -1,5 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel, Session, create_engine
 from app.main import app
 from app.core.database import get_session
@@ -8,8 +9,17 @@ from app.models import Work, Edition
 
 @pytest.fixture
 def client_with_data():
-    """Override DB dependency with in-memory + seed data."""
-    engine = create_engine("sqlite:///:memory:")
+    """Override DB dependency with in-memory + seed data.
+
+    StaticPool + check_same_thread=False keep one shared :memory: connection
+    so the tables seeded here are visible to the request, which TestClient
+    runs in a worker thread.
+    """
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         crawdads = Work(
@@ -21,8 +31,8 @@ def client_with_data():
         session.add(crawdads)
         session.flush()
         session.add(Edition(
-            zh_title="沼澤女孩", zh_author="迪莉婭·歐文斯",
-            zh_isbn="9789861363926", work_id=crawdads.id,
+            language="zh-TW", title="沼澤女孩", author="迪莉婭·歐文斯",
+            isbn="9789861363926", work_id=crawdads.id,
         ))
         session.commit()
 

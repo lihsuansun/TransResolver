@@ -31,12 +31,12 @@ def sample_works(session):
     session.flush()  # need IDs
 
     session.add_all([
-        Edition(zh_title="沼澤女孩", zh_author="迪莉婭·歐文斯",
-                zh_isbn="9789861363926", work_id=crawdads.id),
-        Edition(zh_title="檢查表:不犯錯的祕密武器", zh_author="葛文德",
-                zh_isbn="9789862165195", work_id=checklist.id),
-        Edition(zh_title="清單革命:不犯錯的祕密武器", zh_author="葛文德",
-                zh_isbn="9789864795529", work_id=checklist.id),
+        Edition(language="zh-TW", title="沼澤女孩", author="迪莉婭·歐文斯",
+                isbn="9789861363926", work_id=crawdads.id),
+        Edition(language="zh-TW", title="檢查表:不犯錯的祕密武器", author="葛文德",
+                isbn="9789862165195", work_id=checklist.id),
+        Edition(language="zh-TW", title="清單革命:不犯錯的祕密武器", author="葛文德",
+                isbn="9789864795529", work_id=checklist.id),
     ])
     session.commit()
     return {"crawdads": crawdads, "checklist": checklist}

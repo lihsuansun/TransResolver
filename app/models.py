@@ -20,16 +20,18 @@ class Work(SQLModel, table=True):
 
 
 class Edition(SQLModel, table=True):
-    """A specific published instance of a Work in a specific language/publisher.
+    """A specific published instance of a Work in a given language/market.
 
-    For this project, Editions are primarily the Traditional Chinese translations
-    sold in the Taiwan market. Each Edition points to exactly one Work.
+    Includes the Traditional Chinese translations sold in Taiwan, but the
+    schema is language-neutral so any language edition can be stored.
+    Each Edition points to exactly one Work.
     """
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    zh_title: str = Field(index=True)  # indexed: resolver queries by this with LIKE
-    zh_author: str
-    zh_isbn: Optional[str] = None
+    language: str = Field(index=True)  # "zh-TW", "en", "ja", "fr" ...
+    title: str = Field(index=True)  # indexed: resolver queries by this with LIKE
+    author: str
+    isbn: Optional[str] = None
     work_id: int = Field(foreign_key="work.id")
 
     work: Optional[Work] = Relationship(back_populates="editions")
