@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: trans-resolver-api
+    runtime: python
+    plan: free
+    buildCommand: pip install uv && uv sync --frozen --no-dev
+    startCommand: uv run alembic upgrade head && uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: trans-resolver-db
+          property: connectionString
+
+databases:
+  - name: trans-resolver-db
+    plan: free
