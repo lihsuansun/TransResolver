@@ -37,6 +37,36 @@ def _get_or_create_work(
     return work
 
 
+def _get_or_create_edition(
+    session: Session,
+    *,
+    title: str,
+    author: str,
+    isbn: str | None,
+    language: str,
+    work_id: int,
+) -> Edition:
+    """Reuse an existing Edition or create one.
+
+    Dedup key: ISBN when present, otherwise (title, language).
+    """
+    if isbn:
+        existing = session.exec(
+            select(Edition).where(Edition.isbn == isbn)
+        ).first()
+    else:
+        existing = session.exec(
+            select(Edition).where(Edition.title == title, Edition.language == language)
+        ).first()
+    if existing is not None:
+        return existing
+
+    edition = Edition(language=language, title=title, author=author, isbn=isbn, work_id=work_id)
+    session.add(edition)
+    session.flush()
+    return edition
+
+
 def load_test_set(session: Session, csv_path: str) -> None:
     """Ingest the hand-curated test set CSV into Work + Edition rows.
 
@@ -45,6 +75,7 @@ def load_test_set(session: Session, csv_path: str) -> None:
 
     Rows sharing an original collapse onto one Work; each row adds a zh-TW
     Edition. utf-8-sig strips the BOM that 博客來 / Excel exports often prepend.
+    Idempotent: re-running does not create duplicates.
     """
     path = Path(csv_path)
     if not path.exists():
@@ -60,14 +91,13 @@ def load_test_set(session: Session, csv_path: str) -> None:
                 language=row["原文語言"],
                 isbn=row["原文ISBN"] or None,
             )
-            session.add(
-                Edition(
-                    language="zh-TW",
-                    title=row["中文書名"],
-                    author=row["中文作者"],
-                    isbn=row["中文ISBN"] or None,
-                    work_id=work.id,
-                )
+            _get_or_create_edition(
+                session,
+                title=row["中文書名"],
+                author=row["中文作者"],
+                isbn=row["中文ISBN"] or None,
+                language="zh-TW",
+                work_id=work.id,
             )
         session.commit()
 
@@ -113,6 +143,8 @@ def load_isbn_csv(
     session: Session,
     csv_path: str,
     *,
+    publishers: set[str] | None = None,
+    categories: set[str] | None = None,
     resolve: bool = True,
     delay: float = 0.0,
     ol_base_url: str = "https://openlibrary.org",
@@ -120,6 +152,9 @@ def load_isbn_csv(
     """Ingest 全國新書資訊網 ISBN CSV, filtering to translated books only.
 
     Only rows where 是否為引進版權著作=是 are imported.
+    Optional publisher and category filters narrow the set further:
+        publishers  — 出版機構 must contain at least one entry (e.g. {"天下文化", "三采"})
+        categories  — 建議上架分類 must contain at least one entry (e.g. {"商業理財", "心理勵志"})
     Each row becomes an unresolved Edition (work_id=None); when resolve=True
     the resolver pipeline runs immediately and may link it to a Work.
 
@@ -142,6 +177,16 @@ def load_isbn_csv(
         for row in reader:
             if row.get("是否為引進版權著作", "").strip() != "是":
                 continue
+
+            if publishers:
+                pub = row.get("出版機構", "").strip()
+                if not any(p in pub for p in publishers):
+                    continue
+
+            if categories:
+                cat = row.get("建議上架分類", "").strip()
+                if not any(c in cat for c in categories):
+                    continue
 
             isbn = row.get("ISBN", "").strip() or None
 

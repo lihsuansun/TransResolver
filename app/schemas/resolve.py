@@ -15,3 +15,8 @@ class ResolveResponse(BaseModel):
     evidence: dict[str, Any] | None = None
     # Best candidate title even when not resolved (for "low_confidence" transparency)
     best_candidate: str | None = None
+    # Enrichment — cover image and Amazon link when available
+    cover_url: str | None = None
+    amazon_url: str | None = None
+    # DB IDs for the /rate endpoint — present only when the result was persisted
+    candidate_link_id: int | None = None

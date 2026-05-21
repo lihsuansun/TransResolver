@@ -60,5 +60,6 @@ class CandidateLink(SQLModel, table=True):
     candidate_isbn: Optional[str] = None
     rank: Optional[int] = None  # search-result position; 0 = top hit
     is_best: bool = Field(default=False)  # True for the chosen candidate for this edition
+    user_rating: Optional[int] = None  # 1 = correct, -1 = wrong, None = unrated
 
     edition: Optional[Edition] = Relationship(back_populates="candidate_links")

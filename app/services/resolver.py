@@ -57,7 +57,7 @@ def resolve_edition(
         title=edition.title,
         author=edition.author,
         isbn=edition.isbn,
-        source_language=None,  # populated by loader in C-6 from 作品語文(其他)
+        source_language=edition.source_language,
     )
     scored: list[tuple[float, dict, Candidate]] = []
     for candidate in candidates:

@@ -4,6 +4,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Translation-Linkage Service"
+    APP_ENV: str = "development"
+    GOOGLE_SEARCH_API_KEY: str = ""
+    GOOGLE_SEARCH_CX: str = ""
     # Sync Postgres driver (psycopg2). Override via .env for real DBs; tests
     # override the get_session dependency, so this URL is never connected to
     # during pytest — it only needs to be a well-formed URL at import time.
@@ -12,6 +15,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
+
+    @property
+    def is_production(self) -> bool:
+        return self.APP_ENV == "production"
 
     @field_validator("DATABASE_URL")
     @classmethod
