@@ -1,4 +1,4 @@
-# Translation-Linkage Service
+# 中文書 ↔ 原文書查詢
 
 A side project for Taiwan Traditional Chinese readers: type a Chinese book title
 and find its original — or go the other way and type an English title to find

@@ -109,12 +109,12 @@ def _show_rating(candidate_link_id: int | None) -> None:
 
 # ── Page layout ───────────────────────────────────────────────────────────────
 
-st.set_page_config(page_title="原文版本查詢", page_icon="📚", layout="centered")
+st.set_page_config(page_title="中文書 ↔ 原文書查詢", page_icon="📚", layout="centered")
 st.markdown(
     "<style>[data-testid='InputInstructions']{display:none!important}</style>",
     unsafe_allow_html=True,
 )
-st.title("📚 翻譯書 ↔ 原文版本查詢")
+st.title("📚 中文書 ↔ 原文書查詢")
 
 with st.form("search_form"):
     col_title, col_author = st.columns([3, 2])
