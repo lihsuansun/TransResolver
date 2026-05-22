@@ -1,9 +1,34 @@
 # Translation-Linkage Service
 
-Resolve a translated book back to its original edition, for Taiwan Traditional
-Chinese readers. Type a 中文 title (e.g. `沼澤女孩`) and get the original work
-back (`Where the Crawdads Sing`, English) — even though translated titles are
-re-invented and don't string-match their originals.
+A side project for Taiwan Traditional Chinese readers: type a Chinese book title
+and find its original — or go the other way and type an English title to find
+the Chinese edition. Works across languages (English, Japanese, French…).
+
+```
+沼澤女孩  ──►  Where the Crawdads Sing
+原子習慣  ──►  Atomic Habits
+Atomic Habits  ──►  原子習慣：細微改變帶來巨大成就的實證法則
+James Clear  ──►  [all zh-TW editions by this author]
+```
+
+## Why this is hard
+
+Translated titles are **re-invented**, not transliterated.
+*Where the Crawdads Sing* becomes *沼澤女孩* ("swamp girl"); the two strings
+share zero characters and no substring matches. Standard full-text search
+simply fails.
+
+The deeper challenge: **Taiwan's zh-TW book records don't include a link to
+the original work**. The government ISBN registry records that a book *is* a
+translation, but not *what* it translates. Bridging that gap requires
+cross-lingual entity resolution — matching the Chinese edition to its
+original using author similarity, language signals, ISBN lookups, and
+heuristic scoring.
+
+The current implementation covers the curated test set end-to-end via a DB
+lookup. Extending live resolution to arbitrary new titles is the next
+architectural step (Sprint E: multilingual embeddings + Chinese-edition-page
+extraction for the `原文書名` metadata field).
 
 ## Architecture
 
@@ -17,6 +42,7 @@ re-invented and don't string-match their originals.
                                                                 │
                                           ┌─────────────────────▼──────────────────────┐
                                           │  1. DB lookup (Edition → Work already linked) │
+                                          │     — bidirectional: CJK title or Latin title │
                                           │  2. OpenLibrary title search (fails for zh)   │
                                           │  3. Google Books API (free, no auth)           │
                                           │  4. Google Custom Search → Amazon → OL verify  │
@@ -38,6 +64,16 @@ via external APIs, scores each candidate (author similarity + language match +
 ISBN + year), and links the best above the confidence threshold. Results are
 persisted so repeat queries skip the API call.
 
+## Search modes
+
+| Input | Direction | Example |
+|---|---|---|
+| Chinese title | Forward → original | `原子習慣` → *Atomic Habits* |
+| Original title | Reverse → zh-TW editions | `Atomic Habits` → 原子習慣… |
+| Author name (either language) | Author lookup | `James Clear` or `詹姆斯‧克利爾` |
+
+Press **Enter** or click 查詢 to submit.
+
 ## Layout
 
 ```
@@ -45,7 +81,7 @@ app/
   main.py                FastAPI app + router wiring
   models.py              Work / Edition / CandidateLink SQLModel tables
   api/
-    resolve.py           GET /resolve, POST /rate
+    resolve.py           GET /resolve (bidirectional), POST /rate
   services/
     resolver.py          resolve_edition(): Edition → CandidateLink → Work
     scoring.py           score(query, candidate) → (confidence, evidence)
@@ -65,16 +101,16 @@ alembic/                 migrations (0001–0004)
 scripts/
   load_gov_csv.py        batch load 全國新書資訊網 CSV with publisher/category filter
   run_harness.py         run accuracy harness against test_set
-streamlit_app.py         Streamlit frontend with rating buttons
+streamlit_app.py         Streamlit frontend with bidirectional search + rating buttons
 tests/                   59 tests, ~96% coverage
-test_set.csv             hand-curated 中文 → original pairs (ground truth)
+test_set.csv             hand-curated 12 zh-TW → original pairs (ground truth)
 ```
 
 ## Run locally
 
 ```bash
 cp .env.example .env          # set DATABASE_URL + optional GOOGLE_SEARCH_* keys
-docker compose up -d          # Postgres on :5432
+brew services start postgresql@16   # or: docker compose up -d
 uv run alembic upgrade head   # apply migrations (0001–0004)
 uv run python -m app.seed     # dev-only: load test_set.csv ground truth
 uv run uvicorn app.main:app --reload      # API at http://localhost:8000
@@ -84,6 +120,8 @@ uv run streamlit run streamlit_app.py     # frontend at http://localhost:8501
 Try `/docs` (Swagger UI) or:
 ```bash
 curl 'http://localhost:8000/resolve?title=原子習慣'
+curl 'http://localhost:8000/resolve?title=Atomic+Habits'
+curl 'http://localhost:8000/resolve?title=James+Clear'
 ```
 
 To load the government ISBN CSV (translated books from 全國新書資訊網):
