@@ -8,6 +8,12 @@ from sqlmodel import Session, select
 from app.models import Edition, Work
 
 
+def _clean_booktw_url(raw: str) -> str | None:
+    if not raw or "books.com.tw" not in raw:
+        return None
+    return raw.split("?")[0].rstrip("/") or None
+
+
 def _clean_amazon_url(raw: str) -> str | None:
     """Strip tracking params from Amazon product URLs, keep /dp/ASIN or /gp/product/ASIN."""
     if not raw or "amazon.com" not in raw:
@@ -67,6 +73,7 @@ def _get_or_create_edition(
     isbn: str | None,
     language: str,
     work_id: int,
+    booktw_url: str | None = None,
 ) -> Edition:
     """Reuse an existing Edition or create one.
 
@@ -81,9 +88,16 @@ def _get_or_create_edition(
             select(Edition).where(Edition.title == title, Edition.language == language)
         ).first()
     if existing is not None:
+        if booktw_url and not existing.booktw_url:
+            existing.booktw_url = booktw_url
+            session.add(existing)
+            session.flush()
         return existing
 
-    edition = Edition(language=language, title=title, author=author, isbn=isbn, work_id=work_id)
+    edition = Edition(
+        language=language, title=title, author=author,
+        isbn=isbn, work_id=work_id, booktw_url=booktw_url,
+    )
     session.add(edition)
     session.flush()
     return edition
@@ -109,6 +123,7 @@ def load_test_set(session: Session, csv_path: str) -> None:
         reader = csv.DictReader(f)
         for row in reader:
             amazon_raw = row.get("來源網址(Amazon)", "").strip()
+            booktw_raw = row.get("來源網址(博客來)", "").strip()
             work = _get_or_create_work(
                 session,
                 title=row["原文書名"],
@@ -124,6 +139,7 @@ def load_test_set(session: Session, csv_path: str) -> None:
                 isbn=row["中文ISBN"] or None,
                 language="zh-TW",
                 work_id=work.id,
+                booktw_url=_clean_booktw_url(booktw_raw),
             )
         session.commit()
 

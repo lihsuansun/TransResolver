@@ -34,6 +34,7 @@ class Edition(SQLModel, table=True):
     author: str
     isbn: Optional[str] = None
     source_language: Optional[str] = None  # hint from 作品語文(其他); ISO-ish "en","ja","fr"
+    booktw_url: Optional[str] = None
     work_id: Optional[int] = Field(default=None, foreign_key="work.id")
 
     work: Optional[Work] = Relationship(back_populates="editions")

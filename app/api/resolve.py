@@ -139,7 +139,7 @@ def resolve_title(
                     )
                 ).all()
                 zh_eds.extend(
-                    {"title": e.title, "author": e.author, "isbn": e.isbn}
+                    {"title": e.title, "author": e.author, "isbn": e.isbn, "booktw_url": e.booktw_url}
                     for e in eds
                 )
             primary = works[0]
