@@ -8,8 +8,25 @@ from sqlmodel import Session, select
 from app.models import Edition, Work
 
 
+def _clean_amazon_url(raw: str) -> str | None:
+    """Strip tracking params from Amazon product URLs, keep /dp/ASIN or /gp/product/ASIN."""
+    if not raw or "amazon.com" not in raw:
+        return None
+    # Cut at the first query-string or ref= segment
+    for sep in ("?", "/ref="):
+        if sep in raw:
+            raw = raw[: raw.index(sep)]
+    return raw.rstrip("/") or None
+
+
 def _get_or_create_work(
-    session: Session, *, title: str, author: str, language: str, isbn: str | None
+    session: Session,
+    *,
+    title: str,
+    author: str,
+    language: str,
+    isbn: str | None,
+    amazon_url: str | None = None,
 ) -> Work:
     """Reuse an existing original Work or create one.
 
@@ -24,6 +41,10 @@ def _get_or_create_work(
         )
     ).first()
     if existing is not None:
+        if amazon_url and not existing.amazon_url:
+            existing.amazon_url = amazon_url
+            session.add(existing)
+            session.flush()
         return existing
 
     work = Work(
@@ -31,6 +52,7 @@ def _get_or_create_work(
         original_author=author,
         original_language=language,
         original_isbn=isbn,
+        amazon_url=amazon_url,
     )
     session.add(work)
     session.flush()  # assign work.id and make it findable by the next row
@@ -70,8 +92,10 @@ def _get_or_create_edition(
 def load_test_set(session: Session, csv_path: str) -> None:
     """Ingest the hand-curated test set CSV into Work + Edition rows.
 
-    CSV header (Chinese-side + original-side per row):
-        中文書名,中文作者,中文ISBN,原文書名,原文作者,原文ISBN,原文語言
+    CSV header (minimum required columns):
+        中文書名, 中文作者, 中文ISBN, 原文書名, 原文作者, 原文ISBN, 原文語言
+    Optional extra columns (silently used when present):
+        來源網址(Amazon)
 
     Rows sharing an original collapse onto one Work; each row adds a zh-TW
     Edition. utf-8-sig strips the BOM that 博客來 / Excel exports often prepend.
@@ -84,12 +108,14 @@ def load_test_set(session: Session, csv_path: str) -> None:
     with path.open(encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
         for row in reader:
+            amazon_raw = row.get("來源網址(Amazon)", "").strip()
             work = _get_or_create_work(
                 session,
                 title=row["原文書名"],
                 author=row["原文作者"],
                 language=row["原文語言"],
                 isbn=row["原文ISBN"] or None,
+                amazon_url=_clean_amazon_url(amazon_raw),
             )
             _get_or_create_edition(
                 session,

@@ -21,6 +21,13 @@ def _is_cjk(text: str) -> bool:
     return any("一" <= c <= "鿿" for c in text)
 
 
+def _ol_cover(isbn: str | None) -> str | None:
+    if not isbn:
+        return None
+    clean = isbn.replace("-", "").replace(" ", "")
+    return f"https://covers.openlibrary.org/b/isbn/{clean}-L.jpg"
+
+
 def _persist_live_result(
     session: Session,
     edition: Edition | None,
@@ -142,6 +149,8 @@ def resolve_title(
                 original_author=primary.original_author,
                 original_language=primary.original_language,
                 original_isbn=primary.original_isbn,
+                cover_url=_ol_cover(primary.original_isbn),
+                amazon_url=primary.amazon_url,
                 zh_editions=zh_eds or None,
             )
         return ResolveResponse(status="no_match")
@@ -165,6 +174,8 @@ def resolve_title(
             original_author=work.original_author,
             original_language=work.original_language,
             original_isbn=work.original_isbn,
+            cover_url=_ol_cover(work.original_isbn),
+            amazon_url=work.amazon_url,
             confidence=best_link.confidence if best_link else None,
             evidence=json.loads(best_link.evidence_json) if best_link else None,
             candidate_link_id=best_link.id if best_link else None,

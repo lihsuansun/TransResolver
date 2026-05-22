@@ -15,6 +15,7 @@ class Work(SQLModel, table=True):
     original_author: str
     original_language: str  # ISO-ish: "en", "ja", "fr", etc.
     original_isbn: Optional[str] = None  # public-domain books may have no canonical ISBN
+    amazon_url: Optional[str] = None
 
     editions: list["Edition"] = Relationship(back_populates="work")
 
