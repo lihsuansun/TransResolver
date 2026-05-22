@@ -98,14 +98,16 @@ app/
   core/
     config.py            Settings (DATABASE_URL, GOOGLE_*, APP_ENV)
     database.py          sync engine + get_session dependency
-  seed.py                dev-only: create tables + load test_set.csv
+  seed.py                dev-only: create tables + load data/test_set.csv
 alembic/                 migrations (0001–0006)
 scripts/
   load_gov_csv.py        batch load 全國新書資訊網 CSV with publisher/category filter
   run_harness.py         run accuracy harness against test_set
 streamlit_app.py         Streamlit frontend with bidirectional search + rating buttons
 tests/                   59 tests, ~96% coverage
-test_set.csv             hand-curated 12 zh-TW → original pairs (ground truth)
+data/
+  test_set.csv           hand-curated 12 zh-TW → original pairs (ground truth)
+  202603_isbn.csv        全國新書資訊網 ISBN CSV (2026 Q1, ~157 translated books)
 ```
 
 ## Run locally
@@ -114,7 +116,7 @@ test_set.csv             hand-curated 12 zh-TW → original pairs (ground truth)
 cp .env.example .env          # set DATABASE_URL + optional GOOGLE_SEARCH_* keys
 brew services start postgresql@16   # or: docker compose up -d
 uv run alembic upgrade head   # apply migrations
-uv run python -m app.seed     # dev-only: load test_set.csv ground truth
+uv run python -m app.seed     # dev-only: load data/test_set.csv ground truth
 uv run uvicorn app.main:app --reload      # API at http://localhost:8000
 uv run streamlit run streamlit_app.py     # frontend at http://localhost:8501
 ```
@@ -128,7 +130,7 @@ curl 'http://localhost:8000/resolve?title=James+Clear'
 
 To load the government ISBN CSV (translated books from 全國新書資訊網):
 ```bash
-uv run python scripts/load_gov_csv.py     # loads ~157 books (filtered by publisher/category)
+uv run python scripts/load_gov_csv.py     # loads ~157 books from data/202603_isbn.csv (filtered by publisher/category)
 ```
 
 ### Optional: Google Custom Search (Amazon pipeline)

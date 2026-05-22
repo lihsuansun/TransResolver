@@ -23,8 +23,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run resolver accuracy harness")
     parser.add_argument(
         "--test-set",
-        default="test_set.csv",
-        help="Path to the curated test_set CSV (default: test_set.csv)",
+        default="data/test_set.csv",
+        help="Path to the curated test_set CSV (default: data/test_set.csv)",
     )
     parser.add_argument(
         "--threshold",

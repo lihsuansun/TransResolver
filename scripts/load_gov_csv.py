@@ -3,7 +3,7 @@
 Usage:
     uv run python scripts/load_gov_csv.py [--resolve] [path/to/isbn.csv]
 
-Default CSV path: ../trans_books_engine/202603_isbn.csv
+Default CSV path: data/202603_isbn.csv
 --resolve: run the live resolver on each loaded edition (slow; hits external APIs)
 """
 
@@ -16,7 +16,7 @@ from sqlmodel import Session
 from app.core.database import engine
 from app.services.loader import load_isbn_csv
 
-DEFAULT_CSV = Path(__file__).resolve().parent.parent.parent / "trans_books_engine" / "202603_isbn.csv"
+DEFAULT_CSV = Path(__file__).resolve().parent.parent / "data" / "202603_isbn.csv"
 
 # Publishers confirmed present in 202603_isbn.csv (substring match against 出版機構).
 PUBLISHERS: set[str] = {

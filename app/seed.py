@@ -3,7 +3,7 @@
     uv run python -m app.seed [path/to/test_set.csv]
 
 Creates the tables on the configured DATABASE_URL, then ingests the CSV via
-the loader (which dedups originals). Defaults to test_set.csv at the repo root.
+the loader (which dedups originals). Defaults to data/test_set.csv.
 
 Dev-only: refused when settings.is_production is True.
 """
@@ -17,7 +17,7 @@ from app.core.config import settings
 from app.core.database import engine
 from app.services import loader
 
-DEFAULT_CSV = Path(__file__).resolve().parent.parent / "test_set.csv"
+DEFAULT_CSV = Path(__file__).resolve().parent.parent / "data" / "test_set.csv"
 
 
 def main() -> None:
