@@ -15,9 +15,6 @@ def _lang(code: str | None) -> str:
     return _LANG_LABEL.get(code or "", code or "—")
 
 
-def _long_enough(text: str) -> bool:
-    return len(text.strip()) >= 2
-
 
 def _cover_img(cover_url: str, amazon_url: str | None, width: int = 130) -> None:
     style = "border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.18);"
@@ -125,13 +122,7 @@ with st.form("search_form"):
     author = col_author.text_input("作者（選填）", placeholder="中英文皆可")
     submitted = st.form_submit_button("查詢", type="primary", use_container_width=True)
 
-_t, _a = title.strip(), author.strip()
-_has_input = _t or _a
-_too_short = (_t and not _long_enough(_t)) or (_a and not _long_enough(_a))
-
-if submitted and _has_input and _too_short:
-    st.warning("請輸入至少 2 個字再搜尋。")
-elif submitted and _has_input:
+if submitted and (title.strip() or author.strip()):
     try:
         r = httpx.get(
             f"{API_URL}/resolve",
