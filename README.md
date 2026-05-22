@@ -25,18 +25,6 @@ cross-lingual entity resolution — matching the Chinese edition to its
 original using author similarity, language signals, ISBN, and heuristic
 scoring rather than any direct metadata link.
 
-### What was tried for live resolution
-
-Several external APIs were evaluated for resolving arbitrary (unseeded) titles:
-
-| API | Outcome |
-|---|---|
-| **OpenLibrary** `/search.json?title=…` | Returns 0 results for Chinese queries — their index simply has no zh-TW coverage |
-| **Google Books API** (free, no auth) | Searching by Chinese title returns Chinese-language results, not the original work |
-| **Google Custom Search → Amazon** | Finds the original book page and extracts title + cover; works as a demo fallback but the Custom Search API sunsets January 2027 |
-| **博客來 per-query** | Each product page has an `原文書名` field — the most reliable signal. Requires Playwright for JS-rendered pages; scaffolded but not yet activated |
-
-The core architectural insight from this exploration: searching *forward* from a Chinese title will always surface Chinese books. The reliable path is to start from a Chinese-edition page that already carries `原文書名` metadata, then validate outward — rather than searching inward from the title string.
 
 ## Architecture
 
@@ -50,8 +38,11 @@ The core architectural insight from this exploration: searching *forward* from a
                                           │  1. DB lookup — bidirectional               │
                                           │     CJK title  → find Edition → Work        │
                                           │     Latin title → find Work → zh Editions   │
-                                          │  2. Live fallback chain (forward only):      │
-                                          │     OpenLibrary → Google Books → Amazon      │
+                                          │  2. OpenLibrary title search (no zh result) │
+                                          │  3. Google Books API (returns zh results)   │
+                                          │  4. Google Custom Search → Amazon (works,   │
+                                          │     sunset risk Jan 2027)                   │
+                                          │  5. 博客來 per-query (needs Playwright)      │
                                           └─────────────────────┬──────────────────────┘
                                                                 │ persist on hit
                                                                 ▼
