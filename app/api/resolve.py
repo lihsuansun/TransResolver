@@ -16,6 +16,11 @@ _CONFIDENCE_THRESHOLD = 0.5
 _TOP_N = 5
 
 
+def _is_cjk(text: str) -> bool:
+    """True when text contains CJK unified ideographs (Chinese/Japanese kanji)."""
+    return any("一" <= c <= "鿿" for c in text)
+
+
 def _persist_live_result(
     session: Session,
     edition: Edition | None,
@@ -83,19 +88,65 @@ def _persist_live_result(
 
 @router.get("/resolve", response_model=ResolveResponse)
 def resolve_title(
-    title: str = Query(..., description="中文書名，例如：沼澤女孩"),
-    author: str = Query(default="", description="中文作者（選填，可提升準確度）"),
+    title: str = Query(default="", description="書名（中文或原文皆可）"),
+    author: str = Query(default="", description="作者（選填，中英文皆可）"),
     session: Session = Depends(get_session),
 ) -> ResolveResponse:
-    """Resolve a Chinese edition title to its original Work.
+    """Resolve between a zh-TW edition and its original Work — bidirectionally.
 
-    Pipeline:
-    1. DB look-up: if the edition is already resolved, return Work + stored evidence.
-    2. Live OL search → Google Books → Google/Amazon → 博客來.
-       Live results are persisted to DB when the edition exists, so repeat queries
-       skip the external API call.
+    Forward  (CJK title):   zh-TW title → original Work
+    Reverse  (Latin title): original title / author name → zh-TW editions
+    Author-only:            author name alone → all zh-TW editions by that author
+
+    DB hits are returned immediately; the live fallback chain only runs for
+    forward lookups that miss the DB.
     """
-    # --- 1. DB path ---
+    title = title.strip()
+    author_q = author.strip()
+
+    if not title and not author_q:
+        return ResolveResponse(status="no_match")
+
+    # --- Reverse / author-only path (non-CJK or empty title) ---
+    if not title or not _is_cjk(title):
+        stmt = select(Work)
+        if title:
+            stmt = stmt.where(Work.original_title.ilike(f"%{title}%"))
+        if author_q:
+            stmt = stmt.where(Work.original_author.ilike(f"%{author_q}%"))
+        works = session.exec(stmt).all()
+
+        # Fallback: treat title as author name (e.g. "James Clear" typed in title box)
+        if not works and title and not author_q:
+            works = session.exec(
+                select(Work).where(Work.original_author.ilike(f"%{title}%"))
+            ).all()
+
+        if works:
+            zh_eds: list[dict] = []
+            for w in works:
+                eds = session.exec(
+                    select(Edition).where(
+                        Edition.work_id == w.id,
+                        Edition.language == "zh-TW",
+                    )
+                ).all()
+                zh_eds.extend(
+                    {"title": e.title, "author": e.author, "isbn": e.isbn}
+                    for e in eds
+                )
+            primary = works[0]
+            return ResolveResponse(
+                status="resolved",
+                original_title=primary.original_title,
+                original_author=primary.original_author,
+                original_language=primary.original_language,
+                original_isbn=primary.original_isbn,
+                zh_editions=zh_eds or None,
+            )
+        return ResolveResponse(status="no_match")
+
+    # --- Forward path: CJK title → find Edition → return original Work ---
     edition = session.exec(
         select(Edition).where(Edition.title.like(f"%{title}%"))
     ).first()
@@ -119,7 +170,7 @@ def resolve_title(
             candidate_link_id=best_link.id if best_link else None,
         )
 
-    # --- 2. Live OL path ---
+    # --- Live OL path ---
     candidates = openlibrary.search(title, author.strip() or title)
 
     # --- 3. Google Books fallback ---

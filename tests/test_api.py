@@ -70,9 +70,10 @@ def test_resolve_db_hit_returns_resolved(client_with_data):
     assert data["evidence"]["language_match"] is True
 
 
-def test_resolve_missing_param_returns_422(client_with_data):
+def test_resolve_empty_query_returns_no_match(client_with_data):
     r = client_with_data.get("/resolve")
-    assert r.status_code == 422
+    assert r.status_code == 200
+    assert r.json()["status"] == "no_match"
 
 
 def test_health_endpoint(client_with_data):

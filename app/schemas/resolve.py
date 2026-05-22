@@ -20,3 +20,5 @@ class ResolveResponse(BaseModel):
     amazon_url: str | None = None
     # DB IDs for the /rate endpoint — present only when the result was persisted
     candidate_link_id: int | None = None
+    # Reverse-lookup results: list of zh-TW editions when querying by original title/author
+    zh_editions: list[dict[str, Any]] | None = None
