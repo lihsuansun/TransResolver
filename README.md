@@ -72,8 +72,6 @@ persisted so repeat queries skip the API call.
 | Original title | Reverse → zh-TW editions | `Atomic Habits` → 原子習慣… |
 | Author name (either language) | Author lookup | `James Clear` or `詹姆斯‧克利爾` |
 
-Press **Enter** or click 查詢 to submit.
-
 ## Layout
 
 ```
