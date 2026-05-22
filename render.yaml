@@ -11,6 +11,16 @@ services:
           name: trans-resolver-db
           property: connectionString
 
+  - type: web
+    name: trans-resolver-ui
+    runtime: python
+    plan: free
+    buildCommand: pip install uv && uv sync --frozen --no-dev
+    startCommand: uv run streamlit run streamlit_app.py --server.port $PORT --server.address 0.0.0.0
+    envVars:
+      - key: API_URL
+        value: https://transresolver.onrender.com
+
 databases:
   - name: trans-resolver-db
     plan: free
