@@ -5,8 +5,8 @@ and find its original — or go the other way and type an English title to find
 the Chinese edition. Works across languages (English, Japanese, French…).
 
 ```
-沼澤女孩  ──►  Where the Crawdads Sing
 原子習慣  ──►  Atomic Habits
+快思慢想  ──►  Thinking Fast and Slow
 Atomic Habits  ──►  原子習慣：細微改變帶來巨大成就的實證法則
 James Clear  ──►  [all zh-TW editions by this author]
 ```
@@ -15,54 +15,43 @@ James Clear  ──►  [all zh-TW editions by this author]
 
 Translated titles are **re-invented**, not transliterated.
 *Where the Crawdads Sing* becomes *沼澤女孩* ("swamp girl"); the two strings
-share zero characters and no substring matches. Standard full-text search
-simply fails.
+share zero characters and no substring match is possible. Standard full-text
+search simply fails.
 
 The deeper challenge: **Taiwan's zh-TW book records don't include a link to
 the original work**. The government ISBN registry records that a book *is* a
 translation, but not *what* it translates. Bridging that gap requires
 cross-lingual entity resolution — matching the Chinese edition to its
-original using author similarity, language signals, ISBN lookups, and
-heuristic scoring.
-
-The current implementation covers the curated test set end-to-end via a DB
-lookup. Extending live resolution to arbitrary new titles is the next
-architectural step (Sprint E: multilingual embeddings + Chinese-edition-page
-extraction for the `原文書名` metadata field).
+original using author similarity, language signals, ISBN, and heuristic
+scoring rather than any direct metadata link.
 
 ## Architecture
 
 ```
-   ┌─────────────┐    GET /resolve?title=沼澤女孩     ┌──────────────────┐
-   │  Streamlit  │ ─────────────────────────────────▶ │   FastAPI app    │
-   │  (frontend) │ ◀───────────────────────────────── │   app/main.py    │
+   ┌─────────────┐    GET /resolve?title=原子習慣     ┌──────────────────┐
+   │  Streamlit  │ ──────────────────────────────────▶│   FastAPI app    │
+   │  (frontend) │ ◀────────────────────────────────── │   app/main.py    │
    └─────────────┘   ResolveResponse (status/conf/ev)  └────────┬─────────┘
                                                                 │
-                                                     resolution pipeline
-                                                                │
                                           ┌─────────────────────▼──────────────────────┐
-                                          │  1. DB lookup (Edition → Work already linked) │
-                                          │     — bidirectional: CJK title or Latin title │
-                                          │  2. OpenLibrary title search (fails for zh)   │
-                                          │  3. Google Books API (free, no auth)           │
-                                          │  4. Google Custom Search → Amazon → OL verify  │
-                                          │  5. 博客來 per-query (needs Playwright)         │
+                                          │  1. DB lookup — bidirectional               │
+                                          │     CJK title  → find Edition → Work        │
+                                          │     Latin title → find Work → zh Editions   │
+                                          │  2. Live fallback chain (forward only):      │
+                                          │     OpenLibrary → Google Books → Amazon      │
                                           └─────────────────────┬──────────────────────┘
                                                                 │ persist on hit
                                                                 ▼
                                           ┌─────────────────────────────────────────────┐
-                                          │  Postgres (sync psycopg2)                    │
-                                          │                                              │
-                                          │  Work ──┬── Edition (zh-TW 沼澤女孩)         │
-                                          │         │     └── CandidateLink (conf 0.94)  │
-                                          │         └── Edition (zh-TW 爬行者之歌)        │
+                                          │  Postgres                                    │
+                                          │  Work ──┬── Edition (zh-TW 原子習慣)         │
+                                          │         │     └── CandidateLink (conf 0.87)  │
+                                          │         └── Edition (zh-TW 深度工作力)        │
                                           └─────────────────────────────────────────────┘
 ```
 
-One `Work` (the original) has many `Edition`s. The resolver finds the original
-via external APIs, scores each candidate (author similarity + language match +
-ISBN + year), and links the best above the confidence threshold. Results are
-persisted so repeat queries skip the API call.
+One `Work` (the original) has many `Edition`s. Resolved results are persisted
+so repeat queries skip the API call.
 
 ## Search modes
 
@@ -97,7 +86,7 @@ app/
     config.py            Settings (DATABASE_URL, GOOGLE_*, APP_ENV)
     database.py          sync engine + get_session dependency
   seed.py                dev-only: create tables + load test_set.csv
-alembic/                 migrations (0001–0004)
+alembic/                 migrations (0001–0006)
 scripts/
   load_gov_csv.py        batch load 全國新書資訊網 CSV with publisher/category filter
   run_harness.py         run accuracy harness against test_set
@@ -111,7 +100,7 @@ test_set.csv             hand-curated 12 zh-TW → original pairs (ground truth)
 ```bash
 cp .env.example .env          # set DATABASE_URL + optional GOOGLE_SEARCH_* keys
 brew services start postgresql@16   # or: docker compose up -d
-uv run alembic upgrade head   # apply migrations (0001–0004)
+uv run alembic upgrade head   # apply migrations
 uv run python -m app.seed     # dev-only: load test_set.csv ground truth
 uv run uvicorn app.main:app --reload      # API at http://localhost:8000
 uv run streamlit run streamlit_app.py     # frontend at http://localhost:8501
@@ -142,7 +131,7 @@ Without these keys the step is silently skipped; the other fallbacks still run.
 ## Tests
 
 ```bash
-uv run pytest                              # 59 tests
+uv run pytest
 uv run pytest --cov=app --cov-report=term-missing
 ```
 
@@ -159,4 +148,4 @@ then uvicorn) plus a free Postgres. `DATABASE_URL` is injected automatically;
    DATABASE_URL=<render-db-url> uv run python scripts/load_gov_csv.py
    ```
 3. Frontend: deploy `streamlit_app.py` to Streamlit Community Cloud and set
-   `API_URL` environment variable to the Render API URL.
+   `API_URL` to the Render API URL.
