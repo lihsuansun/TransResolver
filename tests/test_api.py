@@ -4,6 +4,7 @@ import respx
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel, Session, create_engine
+from unittest.mock import patch
 
 from app.core.database import get_session
 from app.main import app
@@ -90,7 +91,8 @@ def test_resolve_live_no_candidates_returns_no_match(client_with_data, respx_moc
     respx_mock.get("https://openlibrary.org/search.json").mock(
         return_value=httpx.Response(200, json={"numFound": 0, "docs": []})
     )
-    r = client_with_data.get("/resolve?title=某本不存在的書")
+    with patch("app.api.resolve._vec_search_edition", return_value=None):
+        r = client_with_data.get("/resolve?title=某本不存在的書")
     assert r.status_code == 200
     assert r.json()["status"] == "no_match"
 
@@ -106,7 +108,8 @@ def test_resolve_live_high_confidence_returns_resolved(client_with_data, respx_m
             "isbn": [],
         }]})
     )
-    r = client_with_data.get("/resolve?title=挪威的森林&author=村上春樹")
+    with patch("app.api.resolve._vec_search_edition", return_value=None):
+        r = client_with_data.get("/resolve?title=挪威的森林&author=村上春樹")
     assert r.status_code == 200
     data = r.json()
     assert data["status"] == "resolved"

@@ -1,6 +1,7 @@
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import text
 from sqlmodel import Session, select
 
 from app.core.database import get_session
@@ -14,6 +15,7 @@ router = APIRouter()
 
 _CONFIDENCE_THRESHOLD = 0.5
 _TOP_N = 5
+_VECTOR_THRESHOLD = 0.75
 
 
 def _is_cjk(text: str) -> bool:
@@ -26,6 +28,44 @@ def _ol_cover(isbn: str | None) -> str | None:
         return None
     clean = isbn.replace("-", "").replace(" ", "")
     return f"https://covers.openlibrary.org/b/isbn/{clean}-L.jpg"
+
+
+def _vec_search_edition(session: Session, query: str) -> Edition | None:
+    """Return the closest Edition by cosine similarity, or None if below threshold."""
+    from app.services.embedder import embed_query  # lazy: avoids loading model at import
+    vec = embed_query(query)
+    row = session.execute(
+        text("""
+            SELECT id, 1 - (title_vector <=> :v::vector) AS sim
+            FROM edition
+            WHERE title_vector IS NOT NULL
+            ORDER BY title_vector <=> :v::vector
+            LIMIT 1
+        """),
+        {"v": str(vec)},
+    ).first()
+    if row and row.sim >= _VECTOR_THRESHOLD:
+        return session.get(Edition, row.id)
+    return None
+
+
+def _vec_search_work(session: Session, query: str) -> Work | None:
+    """Return the closest Work by cosine similarity, or None if below threshold."""
+    from app.services.embedder import embed_query
+    vec = embed_query(query)
+    row = session.execute(
+        text("""
+            SELECT id, 1 - (title_vector <=> :v::vector) AS sim
+            FROM work
+            WHERE title_vector IS NOT NULL
+            ORDER BY title_vector <=> :v::vector
+            LIMIT 1
+        """),
+        {"v": str(vec)},
+    ).first()
+    if row and row.sim >= _VECTOR_THRESHOLD:
+        return session.get(Work, row.id)
+    return None
 
 
 def _persist_live_result(
@@ -129,6 +169,13 @@ def resolve_title(
                 select(Work).where(Work.original_author.ilike(f"%{title}%"))
             ).all()
 
+        used_vector = False
+        if not works and title:
+            vec_work = _vec_search_work(session, title)
+            if vec_work:
+                works = [vec_work]
+                used_vector = True
+
         if works:
             zh_eds: list[dict] = []
             for w in works:
@@ -152,7 +199,7 @@ def resolve_title(
                 cover_url=_ol_cover(primary.original_isbn),
                 amazon_url=primary.amazon_url,
                 zh_editions=zh_eds or None,
-                result_source="db",
+                result_source="pgvector" if used_vector else "db",
             )
         return ResolveResponse(status="no_match")
 
@@ -181,6 +228,21 @@ def resolve_title(
             evidence=json.loads(best_link.evidence_json) if best_link else None,
             candidate_link_id=best_link.id if best_link else None,
             result_source=best_link.source if best_link else "db",
+        )
+
+    # --- pgvector fallback for forward path ---
+    vec_edition = _vec_search_edition(session, title)
+    if vec_edition and vec_edition.work_id:
+        work = session.get(Work, vec_edition.work_id)
+        return ResolveResponse(
+            status="resolved",
+            original_title=work.original_title,
+            original_author=work.original_author,
+            original_language=work.original_language,
+            original_isbn=work.original_isbn,
+            cover_url=_ol_cover(work.original_isbn),
+            amazon_url=work.amazon_url,
+            result_source="pgvector",
         )
 
     # --- Live OL path ---
