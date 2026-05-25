@@ -22,3 +22,5 @@ class ResolveResponse(BaseModel):
     candidate_link_id: int | None = None
     # Reverse-lookup results: list of zh-TW editions when querying by original title/author
     zh_editions: list[dict[str, Any]] | None = None
+    # Result provenance: "db" | "pgvector" | "google_books" | "openlibrary" | "amazon_google" | "booktw"
+    result_source: str | None = None

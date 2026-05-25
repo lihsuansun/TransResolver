@@ -152,6 +152,7 @@ def resolve_title(
                 cover_url=_ol_cover(primary.original_isbn),
                 amazon_url=primary.amazon_url,
                 zh_editions=zh_eds or None,
+                result_source="db",
             )
         return ResolveResponse(status="no_match")
 
@@ -179,14 +180,17 @@ def resolve_title(
             confidence=best_link.confidence if best_link else None,
             evidence=json.loads(best_link.evidence_json) if best_link else None,
             candidate_link_id=best_link.id if best_link else None,
+            result_source=best_link.source if best_link else "db",
         )
 
     # --- Live OL path ---
     candidates = openlibrary.search(title, author.strip() or title)
+    live_source = "openlibrary"
 
     # --- 3. Google Books fallback ---
     if not candidates:
         candidates = googlebooks.search(title, author.strip())
+        live_source = "google_books"
 
     # --- 4. Google → Amazon → OL pipeline ---
     if not candidates:
@@ -222,6 +226,7 @@ def resolve_title(
                 cover_url=amazon.cover_url,
                 amazon_url=amazon.amazon_url,
                 candidate_link_id=link.id if link else None,
+                result_source="amazon_google",
             )
 
     # --- 5. 博客來 fallback (per-query only, not persisted) ---
@@ -236,6 +241,7 @@ def resolve_title(
                 original_isbn=bt.isbn,
                 confidence=0.85,
                 evidence={"source": "booktw"},
+                result_source="booktw",
             )
         return ResolveResponse(status="no_match")
 
@@ -272,6 +278,7 @@ def resolve_title(
             confidence=best_conf,
             evidence=best_ev,
             candidate_link_id=link.id if link else None,
+            result_source=live_source,
         )
 
     return ResolveResponse(

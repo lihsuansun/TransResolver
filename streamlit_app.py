@@ -15,6 +15,26 @@ def _lang(code: str | None) -> str:
     return _LANG_LABEL.get(code or "", code or "—")
 
 
+_SOURCE_BADGE = {
+    "db":           ("✅", "已確認", "green"),
+    "pgvector":     ("🔍", "語意推測", "orange"),
+    "openlibrary":  ("⚠️", "外部查詢", "orange"),
+    "google_books": ("⚠️", "外部查詢", "orange"),
+    "amazon_google":("⚠️", "外部查詢", "orange"),
+    "booktw":       ("⚠️", "外部查詢", "orange"),
+}
+
+def _source_badge(result_source: str | None) -> None:
+    if not result_source:
+        return
+    icon, label, color = _SOURCE_BADGE.get(result_source, ("❓", result_source, "gray"))
+    st.markdown(
+        f'<span style="background:{color};color:white;padding:2px 8px;'
+        f'border-radius:4px;font-size:0.8em;">{icon} {label}</span>',
+        unsafe_allow_html=True,
+    )
+
+
 
 def _cover_img(cover_url: str, amazon_url: str | None, width: int = 130) -> None:
     style = "border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.18);"
@@ -155,6 +175,7 @@ if data:
         if zh_editions:
             count = len(zh_editions)
             st.success(f"找到 {count} 個繁體中文版本")
+            _source_badge(data.get("result_source"))
             st.caption(
                 f"原文：{data.get('original_title')} · {data.get('original_author') or ''}"
             )
@@ -168,7 +189,8 @@ if data:
         else:
             conf = data.get("confidence")
             label = f"（信心：{conf:.0%}）" if conf else ""
-            st.success(f"✅ 找到原文書{label}")
+            st.success(f"找到原文書{label}")
+            _source_badge(data.get("result_source"))
             _original_card(data)
             _show_evidence(data.get("evidence"))
             _show_rating(data.get("candidate_link_id"))
