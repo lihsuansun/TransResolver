@@ -299,5 +299,6 @@ def rate_result(
 
 
 @router.get("/health")
-def health() -> dict:
+def health(session: Session = Depends(get_session)) -> dict:
+    session.execute(text("SELECT 1"))
     return {"status": "ok"}
