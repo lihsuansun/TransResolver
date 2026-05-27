@@ -15,10 +15,11 @@ chore/*     ← config, tooling, docs → PR → main or develop as appropriate
 Rules:
 - **Never commit directly to `main` or `develop`**
 - Branch off `develop` for all new features and fixes: `git checkout -b feature/<topic> develop`
-- **Before any `git push` or `gh pr create`: stop and get Sarah's explicit approval first**
-- Push the branch and open a PR targeting `develop` (or `main` for hotfixes/chores)
+- **Before any `git push`: stop and get Sarah's explicit approval first**
+- When Sarah approves a push, that also covers opening the PR immediately — no need to ask separately
+- PR targets `develop` (or `main` for hotfixes/chores)
 - Sarah reviews the PR and approves before merge
-- This applies to Claude Code as well — I create a branch, get approval, then push and open a PR; I never push or open PRs unilaterally
+- This applies to Claude Code as well — I create a branch, get approval, then push + open PR; I never push or open PRs unilaterally
 
 Example branch names: `feature/sprint-f-book-cover`, `fix/harness-ol-search`, `hotfix/render-crash`, `chore/update-deps`
 
