@@ -4,13 +4,13 @@ Given a 中文 book (Query) and a candidate original (Candidate), blend a few
 signals into a 0..1 confidence plus an evidence breakdown. Cross-lingual matching
 has weak free signals (a 中文 author rarely string-matches the romanized original
 author), so this stays honest: when nothing fires, confidence is low rather than
-fabricated. Weights are tunable against the curated test_set.
+fabricated. Weights are tunable against the official book list.
 """
 
 import difflib
 from dataclasses import dataclass
 
-# Signal weights (sum of max contributions = 1.0). Tune against test_set.
+# Signal weights (sum of max contributions = 1.0). Tune against data/books.csv.
 W_LANGUAGE = 0.4
 W_AUTHOR = 0.5
 W_RANK = 0.1

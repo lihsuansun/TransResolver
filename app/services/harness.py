@@ -1,4 +1,4 @@
-"""Accuracy harness: run the resolver against a hand-curated test_set and report metrics.
+"""Accuracy harness: run the resolver against the official book list and report metrics.
 
 Metrics:
   precision  = correct / resolved     (when we guess, how often we're right)
@@ -92,12 +92,12 @@ def run_harness(
     confidence_threshold: float = _CONFIDENCE_THRESHOLD,
     title_match_threshold: float = TITLE_MATCH_THRESHOLD,
 ) -> HarnessResult:
-    """Evaluate resolver accuracy against the hand-curated test_set CSV.
+    """Evaluate resolver accuracy against the official book CSV (data/books.csv).
 
     Does NOT write to the database — runs OL + scoring in-memory so it can be
     called without a live session. Each row in the CSV is evaluated independently.
 
-    CSV format (same as load_test_set):
+    CSV format (same as load_books):
         中文書名,中文作者,中文ISBN,原文書名,原文作者,原文ISBN,原文語言
     """
     path = Path(csv_path)

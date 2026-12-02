@@ -1,9 +1,9 @@
 #!/usr/bin/env python
-"""Run the accuracy harness against the hand-curated test_set.
+"""Run the accuracy harness against the official book list.
 
 Usage:
     uv run python scripts/run_harness.py
-    uv run python scripts/run_harness.py --test-set path/to/test_set.csv
+    uv run python scripts/run_harness.py --test-set path/to/books.csv
     uv run python scripts/run_harness.py --threshold 0.4
 
 Calls the real OpenLibrary API — requires internet. Prints per-row results
@@ -21,8 +21,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run resolver accuracy harness")
     parser.add_argument(
         "--test-set",
-        default="data/test_set.csv",
-        help="Path to the curated test_set CSV (default: data/test_set.csv)",
+        default="data/books.csv",
+        help="Path to the book CSV (default: data/books.csv)",
     )
     parser.add_argument(
         "--threshold",

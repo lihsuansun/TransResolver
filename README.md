@@ -91,23 +91,21 @@ app/
     googlebooks.py       Google Books API fallback
     amazon_finder.py     Google Custom Search → Amazon → OL verify
     booktw.py            博客來 per-query stub (needs Playwright)
-    loader.py            CSV → Work + Edition (load_test_set, load_isbn_csv)
-    harness.py           accuracy harness against curated test_set
+    loader.py            CSV → Work + Edition (load_books)
+    harness.py           accuracy harness against data/books.csv
   schemas/
     resolve.py           ResolveResponse Pydantic model
   core/
     config.py            Settings (DATABASE_URL, GOOGLE_*, APP_ENV)
     database.py          sync engine + get_session dependency
-  seed.py                dev-only: create tables + load data/test_set.csv
+  seed.py                dev-only: create tables + load data/books.csv
 alembic/                 migrations (0001–0006)
 scripts/
-  load_gov_csv.py        batch load 全國新書資訊網 CSV with publisher/category filter
-  run_harness.py         run accuracy harness against test_set
+  run_harness.py         run accuracy harness against data/books.csv
 streamlit_app.py         Streamlit frontend with bidirectional search + rating buttons
-tests/                   59 tests, ~96% coverage
+tests/                   48 tests, ~70% coverage
 data/
-  test_set.csv           hand-curated 12 zh-TW → original pairs (ground truth)
-  202603_isbn.csv        全國新書資訊網 ISBN CSV (2026 Q1, ~157 translated books)
+  books.csv              official book list: 12 hand-curated zh-TW → original pairs
 ```
 
 ## Run locally
@@ -116,7 +114,7 @@ data/
 cp .env.example .env          # set DATABASE_URL + optional GOOGLE_SEARCH_* keys
 brew services start postgresql@16   # or: docker compose up -d
 uv run alembic upgrade head   # apply migrations
-uv run python -m app.seed     # dev-only: load data/test_set.csv ground truth
+uv run python -m app.seed     # dev-only: load data/books.csv
 uv run uvicorn app.main:app --reload      # API at http://localhost:8000
 uv run streamlit run streamlit_app.py     # frontend at http://localhost:8501
 ```
@@ -126,11 +124,6 @@ Try `/docs` (Swagger UI) or:
 curl 'http://localhost:8000/resolve?title=原子習慣'
 curl 'http://localhost:8000/resolve?title=Atomic+Habits'
 curl 'http://localhost:8000/resolve?title=James+Clear'
-```
-
-To load the government ISBN CSV (translated books from 全國新書資訊網):
-```bash
-uv run python scripts/load_gov_csv.py     # loads ~157 books from data/202603_isbn.csv (filtered by publisher/category)
 ```
 
 ### Optional: Google Custom Search (Amazon pipeline)
@@ -160,7 +153,7 @@ then uvicorn) plus a free Postgres. `DATABASE_URL` is injected automatically;
 2. `app.seed` is blocked in production (`APP_ENV=production`). To load data,
    run from your local machine pointing at the Render DB URL:
    ```bash
-   DATABASE_URL=<render-db-url> uv run python scripts/load_gov_csv.py
+   DATABASE_URL=<render-db-url> uv run python -m app.seed
    ```
 3. Frontend: deploy `streamlit_app.py` to Streamlit Community Cloud and set
    `API_URL` to the Render API URL.
