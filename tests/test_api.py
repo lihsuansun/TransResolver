@@ -1,18 +1,16 @@
-import httpx
 import pytest
-import respx
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
-from sqlmodel import SQLModel, Session, create_engine
+from sqlmodel import Session, SQLModel, create_engine
 
 from app.core.database import get_session
 from app.main import app
-from app.models import CandidateLink, Edition, Work
+from app.models import Edition, Work
 
 
 @pytest.fixture
-def client_with_data():
-    """TestClient backed by an in-memory DB with one pre-resolved Edition."""
+def client():
+    """TestClient backed by an in-memory DB with linked and unlinked editions."""
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -20,96 +18,77 @@ def client_with_data():
     )
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
-        work = Work(
-            original_title="Where the Crawdads Sing",
-            original_author="Delia Owens",
-            original_language="en",
-            original_isbn="9780735219090",
+        crawdads = Work(
+            original_title="Where the Crawdads Sing", original_author="Delia Owens",
+            original_language="en", original_isbn="9780735219090",
         )
-        session.add(work)
-        session.flush()
-        edition = Edition(
-            language="zh-TW", title="沼澤女孩", author="迪莉婭·歐文斯",
-            isbn="9789861363926", work_id=work.id,
+        checklist = Work(
+            original_title="The Checklist Manifesto", original_author="Atul Gawande",
+            original_language="en", original_isbn="9781429953382",
         )
-        session.add(edition)
+        session.add_all([crawdads, checklist])
         session.flush()
-        # store a CandidateLink so evidence is returned
-        import json
-        session.add(CandidateLink(
-            edition_id=edition.id,
-            confidence=0.72,
-            evidence_json=json.dumps({"language_match": True, "author_similarity": 0.12}),
-            source="openlibrary",
-            candidate_title="Where the Crawdads Sing",
-            candidate_author="Delia Owens",
-            candidate_language="en",
-            is_best=True,
-        ))
+        session.add_all([
+            # Unlinked rows first: they must never hide a linked match.
+            Edition(language="zh-TW", title="沼澤女孩（未核對）", author="某作者"),
+            Edition(language="zh-TW", title="只有中文的書", author="某作者"),
+            Edition(language="zh-TW", title="沼澤女孩", author="迪莉婭·歐文斯",
+                    isbn="9789861363926", work_id=crawdads.id),
+            Edition(language="zh-TW", title="檢查表:不犯錯的祕密武器", author="葛文德",
+                    isbn="9789862165195", work_id=checklist.id),
+            Edition(language="zh-TW", title="清單革命:不犯錯的祕密武器", author="葛文德",
+                    isbn="9789864795529", work_id=checklist.id),
+        ])
         session.commit()
-
-        def _override():
-            yield session
-
-        app.dependency_overrides[get_session] = _override
+        app.dependency_overrides[get_session] = lambda: session
         yield TestClient(app)
         app.dependency_overrides.clear()
 
 
-# ---------------------------------------------------------------------------
-# DB path tests (pre-resolved edition)
-# ---------------------------------------------------------------------------
-
-def test_resolve_db_hit_returns_resolved(client_with_data):
-    r = client_with_data.get("/resolve?title=沼澤女孩")
+def _get(client, **params):
+    r = client.get("/resolve", params=params)
     assert r.status_code == 200
-    data = r.json()
+    return r.json()
+
+
+@pytest.mark.parametrize("title, original", [
+    ("沼澤女孩", "Where the Crawdads Sing"),
+    ("沼澤", "Where the Crawdads Sing"),
+    ("檢查表", "The Checklist Manifesto"),
+    ("清單革命", "The Checklist Manifesto"),  # two zh editions, one original
+])
+def test_chinese_title_finds_original(client, title, original):
+    data = _get(client, title=title)
     assert data["status"] == "resolved"
-    assert data["original_title"] == "Where the Crawdads Sing"
-    assert data["confidence"] == pytest.approx(0.72)
-    assert data["evidence"]["language_match"] is True
+    assert data["original_title"] == original
 
 
-def test_resolve_empty_query_returns_no_match(client_with_data):
-    r = client_with_data.get("/resolve")
-    assert r.status_code == 200
-    assert r.json()["status"] == "no_match"
+@pytest.mark.parametrize("params", [
+    {"title": "Checklist Manifesto"}, {"title": "Atul Gawande"}, {"author": "Atul Gawande"},
+])
+def test_original_title_or_author_finds_all_editions(client, params):
+    data = _get(client, **params)
+    assert data["status"] == "resolved"
+    assert len(data["zh_editions"]) == 2
 
 
-def test_health_endpoint(client_with_data):
-    r = client_with_data.get("/health")
+@pytest.mark.parametrize("title", ["某本不存在的書", "只有中文的書", "No Such Book"])
+def test_unlisted_book_is_no_match(client, title):
+    assert _get(client, title=title)["status"] == "no_match"
+
+
+def test_empty_query_returns_no_match(client):
+    assert _get(client)["status"] == "no_match"
+
+
+def test_response_has_no_unused_fields(client):
+    assert set(_get(client, title="沼澤女孩")) == {
+        "status", "original_title", "original_author", "original_language",
+        "original_isbn", "cover_url", "amazon_url", "zh_editions",
+    }
+
+
+def test_health_endpoint(client):
+    r = client.get("/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
-
-
-# ---------------------------------------------------------------------------
-# Live OL path tests (no DB match)
-# ---------------------------------------------------------------------------
-
-def test_resolve_live_no_candidates_returns_no_match(client_with_data, respx_mock):
-    respx_mock.get("https://openlibrary.org/search.json").mock(
-        return_value=httpx.Response(200, json={"numFound": 0, "docs": []})
-    )
-    r = client_with_data.get("/resolve?title=某本不存在的書")
-    assert r.status_code == 200
-    assert r.json()["status"] == "no_match"
-
-
-def test_resolve_live_high_confidence_returns_resolved(client_with_data, respx_mock):
-    respx_mock.get("https://openlibrary.org/search.json").mock(
-        return_value=httpx.Response(200, json={"numFound": 1, "docs": [{
-            "key": "/works/OL1W",
-            "title": "Norwegian Wood",
-            "author_name": ["村上春樹"],
-            "language": ["ja"],
-            "first_publish_year": 1987,
-            "isbn": [],
-        }]})
-    )
-    r = client_with_data.get("/resolve?title=挪威的森林&author=村上春樹")
-    assert r.status_code == 200
-    data = r.json()
-    assert data["status"] == "resolved"
-    assert data["original_title"] == "Norwegian Wood"
-    assert data["confidence"] is not None
-    assert "author_similarity" in data["evidence"]

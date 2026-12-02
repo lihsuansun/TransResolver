@@ -1,9 +1,9 @@
-"""Seed the configured database with the curated test set.
+"""Seed the configured database with the official book list.
 
-    uv run python -m app.seed [path/to/test_set.csv]
+    uv run python -m app.seed [path/to/books.csv]
 
 Creates the tables on the configured DATABASE_URL, then ingests the CSV via
-the loader (which dedups originals). Defaults to data/test_set.csv.
+the loader (which dedups originals). Defaults to data/books.csv.
 
 Dev-only: refused when settings.is_production is True.
 """
@@ -17,7 +17,7 @@ from app.core.config import settings
 from app.core.database import engine
 from app.services import loader
 
-DEFAULT_CSV = Path(__file__).resolve().parent.parent / "data" / "test_set.csv"
+DEFAULT_CSV = Path(__file__).resolve().parent.parent / "data" / "books.csv"
 
 
 def main() -> None:
@@ -28,7 +28,7 @@ def main() -> None:
     csv_path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CSV
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
-        loader.load_test_set(session, str(csv_path))
+        loader.load_books(session, str(csv_path))
     print(f"Seeded database from {csv_path}")
 
 
