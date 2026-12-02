@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>中文書 ↔ 原文書查詢</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>📚 中文書 ↔ 原文書查詢</h1>
+
+      <form id="search-form">
+        <label>
+          書名
+          <input name="title" placeholder="中文或原文皆可：原子習慣 / Atomic Habits" />
+        </label>
+        <label>
+          作者（選填）
+          <input name="author" placeholder="中英文皆可" />
+        </label>
+        <button type="submit">查詢</button>
+      </form>
+
+      <p id="status" role="status" hidden></p>
+      <section id="result" aria-live="polite"></section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

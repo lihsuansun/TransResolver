@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     # override the get_session dependency, so this URL is never connected to
     # during pytest — it only needs to be a well-formed URL at import time.
     DATABASE_URL: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/trans_resolver"
+    # Comma-separated browser origins allowed to call the API (the static
+    # frontend). Defaults to the Vite dev server; set the real site in prod.
+    CORS_ORIGINS: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
@@ -19,6 +22,10 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.APP_ENV == "production"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.CORS_ORIGINS.split(",") if o.strip()]
 
     @field_validator("DATABASE_URL")
     @classmethod
