@@ -13,7 +13,6 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.18.4",
-    "beautifulsoup4>=4.14.3",
     "fastapi>=0.136.0",
     "httpx>=0.28.1",
     "psycopg2-binary>=2.9.12",
@@ -27,7 +26,6 @@ dependencies = [
 dev = [
     "pytest>=9.0.3",
     "pytest-cov>=7.1.0",
-    "respx>=0.23.1",
 ]
 
 [tool.pytest.ini_options]
