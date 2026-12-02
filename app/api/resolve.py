@@ -97,9 +97,3 @@ def resolve_title(
         cover_url=_ol_cover(work.original_isbn),
         amazon_url=work.amazon_url,
     )
-
-
-@router.get("/health")
-def health(session: Session = Depends(get_session)) -> dict:
-    session.execute(text("SELECT 1"))
-    return {"status": "ok"}
