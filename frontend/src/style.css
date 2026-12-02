@@ -95,12 +95,6 @@ button:disabled { opacity: .6; cursor: progress; }
 
 .caption { color: var(--muted); font-size: .875rem; }
 
-details { border: 1px solid var(--border); border-radius: 8px; padding: .5rem 1rem; }
-summary { cursor: pointer; }
-progress { width: 100%; }
-
-.rating .row { display: flex; gap: .5rem; margin: .5rem 0; }
-
 @media (max-width: 520px) {
   #search-form { grid-template-columns: 1fr; }
   .card.with-cover { grid-template-columns: 90px 1fr; }

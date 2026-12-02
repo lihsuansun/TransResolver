@@ -8,24 +8,14 @@ export interface ZhEdition {
   booktw_url?: string | null;
 }
 
-export interface Evidence {
-  language_match?: boolean;
-  author_similarity?: number;
-  search_rank?: number;
-}
-
 export interface ResolveResponse {
-  status: "resolved" | "low_confidence" | "no_match";
+  status: "resolved" | "no_match";
   original_title?: string | null;
   original_author?: string | null;
   original_language?: string | null;
   original_isbn?: string | null;
-  confidence?: number | null;
-  evidence?: Evidence | null;
-  best_candidate?: string | null;
   cover_url?: string | null;
   amazon_url?: string | null;
-  candidate_link_id?: number | null;
   zh_editions?: ZhEdition[] | null;
 }
 
@@ -50,12 +40,4 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export function resolve(title: string, author: string): Promise<ResolveResponse> {
   const qs = new URLSearchParams({ title, author });
   return request<ResolveResponse>(`/resolve?${qs}`);
-}
-
-export function rate(candidateLinkId: number, rating: 1 | -1): Promise<unknown> {
-  const qs = new URLSearchParams({
-    candidate_link_id: String(candidateLinkId),
-    rating: String(rating),
-  });
-  return request(`/rate?${qs}`, { method: "POST" });
 }

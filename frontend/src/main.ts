@@ -1,10 +1,9 @@
-import { rate, resolve, type Evidence, type ResolveResponse, type ZhEdition } from "./api";
+import { resolve, type ResolveResponse, type ZhEdition } from "./api";
 
 const LANG_LABEL: Record<string, string> = {
   en: "英文", ja: "日文", fr: "法文", de: "德文", ko: "韓文", es: "西班牙文",
 };
 const lang = (code?: string | null) => (code ? LANG_LABEL[code] ?? code : "—");
-const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 const form = document.querySelector<HTMLFormElement>("#search-form")!;
 const statusEl = document.querySelector<HTMLParagraphElement>("#status")!;
@@ -98,64 +97,13 @@ function editionCard(ed: ZhEdition): HTMLElement {
   );
 }
 
-function evidenceBlock(ev?: Evidence | null): HTMLElement | null {
-  if (!ev) return null;
-  const details = el("details", {}, el("summary", { text: "📊 評分依據（Evidence）" }));
-  if (ev.language_match !== undefined) {
-    details.append(field("語言符合", ev.language_match ? "✅" : "❌"));
-  }
-  if (ev.author_similarity !== undefined) {
-    const bar = el("progress");
-    bar.max = 1;
-    bar.value = ev.author_similarity;
-    details.append(field("作者相似度", pct(ev.author_similarity)), bar);
-  }
-  if (ev.search_rank !== undefined) {
-    details.append(field("搜尋排名", `第 ${ev.search_rank + 1} 名`));
-  }
-  return details;
-}
-
-function ratingBlock(id?: number | null): HTMLElement | null {
-  if (!id) return null;
-  const msg = el("p", { class: "caption" });
-  const good = el("button", { class: "secondary", text: "👍 正確" });
-  const bad = el("button", { class: "secondary", text: "👎 錯誤" });
-
-  const send = async (value: 1 | -1) => {
-    good.disabled = bad.disabled = true;
-    try {
-      await rate(id, value);
-      msg.textContent = value === 1 ? "謝謝回饋！" : "已記錄，感謝回饋。";
-    } catch {
-      msg.textContent = "回饋傳送失敗";
-      good.disabled = bad.disabled = false;
-    }
-  };
-  good.addEventListener("click", () => send(1));
-  bad.addEventListener("click", () => send(-1));
-
-  return el("div", { class: "rating" }, el("p", { text: "這個結果正確嗎？" }),
-    el("div", { class: "row" }, good, bad), msg);
-}
-
 // ── Render a /resolve response ──────────────────────────────────────────────
 
 function render(d: ResolveResponse) {
   resultEl.replaceChildren();
 
-  if (d.status === "no_match") {
-    resultEl.append(banner("warning", "找不到對應的書籍。"));
-    return;
-  }
-
-  if (d.status === "low_confidence") {
-    resultEl.append(
-      banner("warning", `找到可能的候選，但信心不足（${pct(d.confidence ?? 0)}），不確定是否正確。`),
-      field("最佳候選書名", d.best_candidate || "—"),
-    );
-    const ev = evidenceBlock(d.evidence);
-    if (ev) resultEl.append(ev);
+  if (d.status !== "resolved") {
+    resultEl.append(banner("warning", "這本書還沒收錄。"));
     return;
   }
 
@@ -170,11 +118,7 @@ function render(d: ResolveResponse) {
   }
 
   // Forward lookup: Chinese title → original work
-  const conf = d.confidence ? `（信心：${pct(d.confidence)}）` : "";
-  resultEl.append(banner("success", `✅ 找到原文書${conf}`), originalCard(d));
-  for (const block of [evidenceBlock(d.evidence), ratingBlock(d.candidate_link_id)]) {
-    if (block) resultEl.append(block);
-  }
+  resultEl.append(banner("success", "✅ 找到原文書"), originalCard(d));
 }
 
 // ── Search ──────────────────────────────────────────────────────────────────
